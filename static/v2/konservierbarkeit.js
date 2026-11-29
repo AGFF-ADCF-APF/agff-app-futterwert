@@ -15,6 +15,16 @@
     ['silo', 'Silage im Hoch- oder Fahrsilo'], ['ballen', 'Siloballen'], ['belueftung', 'Belüftungsheu'], ['bodenheu', 'Bodenheu (Ballen)'],
   ];
   const istSilage = (v) => v === 'silo' || v === 'ballen';
+  // Lernspiel Heureka: Szenario, das genau diesen Fehler vorführt (agff-app-drysim public/js/scenarios.js). Nur wo die Zuordnung
+  // klar ist; sonst gilt der allgemeine Heureka-Link unten. Auf dev-Hosts das Heureka der Testumgebung.
+  const HEUREKA = (/^dev-/.test(location.hostname) ? 'https://dev-app.graswachstum.ch' : 'https://app.graswachstum.ch') + '/heureka/';
+  const SZENARIO = {
+    haufen: { silage: 'tiefgemaeht' }, schnitt: { silage: 'tiefgemaeht' }, zinken: { silage: 'tiefgemaeht' },   // Erde ins Futter
+    aufbereiter: { silage: 'ohneaufbereiter' },                                                             // Anwelken ohne Aufbereiter
+    lager: { belueftung: 'zuhoch' },                                                                        // mehr als 2 m auf einmal
+  };
+  const szenarioFuer = (id, v) => { const z = SZENARIO[id]; return z ? (istSilage(v) ? z.silage : z[v]) || '' : ''; };
+  const spielLink = (sz) => (sz ? ' <a class="kb-spiel" href="' + HEUREKA + '?szenario=' + encodeURIComponent(sz) + '" target="_blank" rel="noopener">Im Lernspiel ausprobieren</a>' : '');
 
   /** Punkte zum Abhaken. nur: für welche Verfahren (leer = alle) */
   const PUNKTE = [
@@ -56,7 +66,7 @@
       const klee = a.bestand === 'L' || a.bestand === 'LUZ'; const kraut = a.bestand === 'KF' || a.bestand === 'KG'; const rg = /R|ITRG/.test(a.bestand);
       out.push(istSilage(v)
         ? { ok: klee || kraut ? 'mittel' : 'gut', t: 'Bestand: ' + (rg ? 'raigrasreich – gut silierbar' : klee ? 'kleereich – schwerer silierbar (wenig Zucker, viel Eiweiss)' : kraut ? 'kräuterreich – schwerer silierbar' : 'gräserreich bzw. ausgewogen'), m: klee || kraut ? 'Stärker anwelken, sauber arbeiten, evtl. Siliermittel; gut silierbare Bestände (Raigras) bevorzugen.' : '', q: [Q.k4b] }
-        : { ok: klee ? 'mittel' : 'gut', t: 'Bestand: ' + (klee ? 'kleereich – Blätter bröckeln beim Trocknen leicht ab' : 'gräserreich bzw. ausgewogen'), m: klee ? 'Am ersten Tag intensiv bearbeiten, danach nur, solange die Blätter weich sind; Walzenaufbereiter.' : '', q: [Q.k279] });
+        : { ok: klee ? 'mittel' : 'gut', t: 'Bestand: ' + (klee ? 'kleereich – Blätter bröckeln beim Trocknen leicht ab' : 'gräserreich bzw. ausgewogen'), m: klee ? 'Am ersten Tag intensiv bearbeiten, danach nur, solange die Blätter weich sind; Walzenaufbereiter.' : '', q: [Q.k279], sz: klee ? 'kleeheu' : '' });
     }
     if (a.aufwuchs === '1' && a.stadium) {
       const s = Number(a.stadium);
@@ -89,16 +99,16 @@
       '<div class="kb-verfahren" role="group" aria-label="Geplante Konservierung">' + VERFAHREN.map(([id, t]) => '<button type="button" class="chip-btn" data-kb="verfahren" data-val="' + id + '" data-p="' + pid + '" aria-pressed="' + (v === id) + '"' + (nurLesen ? ' disabled' : '') + '>' + esc(t) + '</button>').join('') + '</div></section>';
     if (!v) return h + '<p class="hint">Zuerst die geplante Konservierung wählen.</p>';
     const abl = abgeleitet(p, v);
-    if (abl.length) h += '<section class="q"><h4 class="kb-h">Aus Ihren Angaben zur Probe</h4><ul class="kb-liste">' + abl.map((x) => '<li class="kb-abl ' + x.ok + '"><span class="kb-punkt ' + x.ok + '" aria-hidden="true"></span><div><div>' + esc(x.t) + '</div>' + (x.m ? '<div class="small kb-m">' + esc(x.m) + '</div>' : '') + quelle(x.q) + '</div></li>').join('') + '</ul></section>';
+    if (abl.length) h += '<section class="q"><h4 class="kb-h">Aus Ihren Angaben zur Probe</h4><ul class="kb-liste">' + abl.map((x) => '<li class="kb-abl ' + x.ok + '"><span class="kb-punkt ' + x.ok + '" aria-hidden="true"></span><div><div>' + esc(x.t) + '</div>' + (x.m ? '<div class="small kb-m">' + esc(x.m) + spielLink(x.sz) + '</div>' : '') + quelle(x.q) + '</div></li>').join('') + '</ul></section>';
     const gruppen = [...new Set(punkteFuer(v).map((x) => x.gruppe))];
     gruppen.forEach((g) => {
       h += '<section class="q"><h4 class="kb-h">' + esc(g) + '</h4><ul class="kb-liste">' + punkteFuer(v).filter((x) => x.gruppe === g).map((x) => {
         const s = it[x.id];
-        return '<li class="kb-item"><div class="kb-text"><div>' + esc(x.t) + '</div>' + (s === 'nein' ? '<div class="small kb-m"><b>Massnahme:</b> ' + esc(x.m) + '</div>' : '') + quelle(x.q) + '</div>' +
+        return '<li class="kb-item"><div class="kb-text"><div>' + esc(x.t) + '</div>' + (s === 'nein' ? '<div class="small kb-m"><b>Massnahme:</b> ' + esc(x.m) + spielLink(szenarioFuer(x.id, v)) + '</div>' : '') + quelle(x.q) + '</div>' +
           '<div class="kb-wahl" role="group" aria-label="' + esc(x.t) + '">' + STATUS.map(([val, t]) => '<button type="button" class="kb-btn ' + val + '" data-kb="item" data-id="' + x.id + '" data-val="' + val + '" data-p="' + pid + '" aria-pressed="' + (s === val) + '"' + (nurLesen ? ' disabled' : '') + '>' + t + '</button>').join('') + '</div></li>';
       }).join('') + '</ul></section>';
     });
-    return h + '<p class="hint">Grundlagen: AGFF-Informationsblatt K4b (Silierprozess), ADCF/AGRIDEA-Fiches 2.7.9 (Trocknung) und 12.4 (Heubelüftung), Schlüssel K3a/K3b. Die Zusammenhänge lassen sich im Lernspiel <a href="https://app.graswachstum.ch/heureka/" target="_blank" rel="noopener">Heureka</a> ausprobieren.</p>';
+    return h + '<p class="hint">Grundlagen: AGFF-Informationsblatt K4b (Silierprozess), ADCF/AGRIDEA-Fiches 2.7.9 (Trocknung) und 12.4 (Heubelüftung), Schlüssel K3a/K3b. Die Zusammenhänge lassen sich im Lernspiel <a href="' + HEUREKA + '" target="_blank" rel="noopener">Heureka</a> ausprobieren.</p>';
   }
 
   /** Kurzfassung für das Ergebnis */

@@ -10,6 +10,14 @@
   const LR = () => global.LaborRegeln;
   const esc = (s) => app().esc(s);
   const PLZ_KEY = 'agffV2BeratungPlz';
+  // Lernspiel Heureka: Szenario, das genau diese Ursache vorführt (agff-app-drysim public/js/scenarios.js). Nur klare Zuordnungen.
+  const HEUREKA = (/^dev-/.test(location.hostname) ? 'https://dev-app.graswachstum.ch' : 'https://app.graswachstum.ch') + '/heureka/';
+  const SZENARIO = {
+    butter: 'tiefgemaeht', erdeSilage: 'tiefgemaeht',     // Erde, wenig Zucker, Regen: die Gärung kippt
+    heuSchimmel: 'heutau', heuBraun: 'heutau',            // Heu mit Tau eingefahren
+    heuBlaetter: 'kleeheu',                               // Kleeheu zu oft gezettet
+    heuStock: 'lueftermagnicht',                          // nasses, hoch gefülltes Futter: zu wenig Luft
+  };
   /** Übersetzung (fr/it) der im Traktor gewählten Sprache, sonst null = Deutsch */
   const FR = () => { const s = global.Assistent && global.Assistent.sprache; return (s === 'fr' && global.AssistentFR) || (s === 'it' && global.AssistentIT) || null; };
   const LA = () => (FR() ? ' lang="' + global.Assistent.sprache + '"' : '');
@@ -267,6 +275,7 @@
       (m.length ? '<h3 class="ber-h">' + u.tun + '</h3><ul class="ber-punkte ber-mass">' + m.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
       (ctx && ctx.aufnahme && ARTEN_Q[k] ? eagArten(ARTEN_Q[k](ctx.aufnahme)) : '') +
       eagLinks(EAG_Q[k]) +
+      (SZENARIO[k] ? '<p class="small"><a href="' + HEUREKA + '?szenario=' + SZENARIO[k] + '" target="_blank" rel="noopener">Im Lernspiel Heureka ausprobieren</a></p>' : '') +
       (f.voir && f.voir.length && u.voir ? '<h3 class="ber-h">' + u.voir + '</h3><ul class="ber-punkte small">' + f.voir.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
       '<p class="small muted">' + u.quelle + (global.Assistent && global.Assistent.sprache === 'fr' ? ' : ' : ': ') + f.quelle.map(esc).join('; ') + '</p></div>' +
       '<div class="row" style="margin-top:12px"><button class="btn grow" data-ber="fachstelle">' + esc(u.nochFragen) + '</button><button class="btn primary grow" data-close>' + u.danke + '</button></div>');

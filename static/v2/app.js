@@ -583,6 +583,8 @@
         ext('https://www.agroscope.admin.ch/de/fuetterungsempfehlungen-fuer-wiederkaeuer', 'Fütterungsempfehlungen für Wiederkäuer («Grünes Buch»)', 'Agroscope – Nährwertberechnung, Verzehr, Bedarf') +
         ext('https://www.agroscope.admin.ch/de/futtermitteldatenbank', 'Schweizerische Futtermitteldatenbank', 'Agroscope – Referenzwerte Einzelfutter') +
         ext('https://www.agff.ch', 'AGFF – Arbeitsgemeinschaft zur Förderung des Futterbaus', 'Merkblätter bestellen, Kurse') + '</ul>') +
+      // Leiste «Weitere AGFF-Werkzeuge» (agff-apps.js, erzeugt aus heimserver-werkzeuge/apps/leiste); darin der Rückfall ohne JavaScript
+      '<section class="q" style="margin-top:16px"><agff-apps app="futter"><a href="' + esc(WIESE_URL) + '">Pratum</a> · <a href="https://app.graswachstum.ch/heureka/">Heureka</a> · <a href="https://graswachstum.ch/de/werkzeuge">Alle Werkzeuge</a></agff-apps></section>' +
       '<p class="hint">Die Merkblätter werden mit Zustimmung der Herausgeber zum Download angeboten. Zeichnungen der Bestimmungsschlüssel © edition lmz; Fotos aus eAGFF © AGFF, Agroscope bzw. e-pics ETH-Bibliothek (Nachweis beim Bild).</p></div>';
   }
 
