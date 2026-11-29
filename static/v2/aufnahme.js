@@ -561,11 +561,15 @@
     app().toast('Kreis ' + (ziel.kreis + 1) + ' aus dem Punktraster übernommen (Deckung, nicht Gewicht – bitte prüfen).');
   }
 
-  function sicherung() { return laden(); }
+  // Aufnahmen gehören seit 24.11.2026 Pratum (gleicher Browserspeicher). Pratum kennt mehr Felder (bis 8 Kreise, Lücken je Kreis):
+  // Sicherung darum unverändert (roh), Wiederherstellen ergänzt nur fehlende Aufnahmen und schreibt vorhandene nie um.
+  function roh() { try { const z = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(z) ? z.filter((x) => x && typeof x === 'object' && !Array.isArray(x) && ID_RE.test(x.id || '')) : []; } catch (e) { return []; } }
+  function sicherung() { return roh(); }
   function wiederherstellen(liste) {
-    if (!Array.isArray(liste)) return; const alt = laden();
-    liste.map(clean).filter(Boolean).forEach((x) => { const i = alt.findIndex((y) => y.id === x.id); if (i < 0) alt.push(x); else if ((x.updatedAt || '') > (alt[i].updatedAt || '')) alt[i] = x; });
-    speichern(alt); L = alt;
+    if (!Array.isArray(liste)) return; const alt = roh();
+    const neu = liste.map(clean).filter(Boolean).filter((x) => !alt.some((y) => y.id === x.id));
+    if (!neu.length) return;
+    speichern(alt.concat(neu)); L = laden();
   }
   function allesLoeschen() { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } L = []; }
   const anzahl = () => laden().length;

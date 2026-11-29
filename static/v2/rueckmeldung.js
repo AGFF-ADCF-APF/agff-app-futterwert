@@ -18,7 +18,7 @@
       '<p class="hint">Anonym: Wir speichern nur Daumen, Text, App und Datum – keine IP-Adresse, keine Kennung. Bitte keine Namen oder Adressen eintragen.</p>' +
       '<p class="hint" id="rmMsg" role="status"></p>' +
       '<div class="row"><button type="button" class="btn ghost grow" data-close>Abbrechen</button><button class="btn primary grow" id="rmSenden" disabled>Senden</button></div></form>' +
-      '<p class="small" style="margin:14px 0 0;text-align:center"><a href="/futter/">Zur bisherigen Version 1 wechseln</a> <span class="muted">– Ihre Daten in v2 bleiben im Browser.</span></p>', (el) => {
+      '<p class="small" style="margin:14px 0 0;text-align:center"><a href="' + String(c.v1Url || '/futter/').replace(/[&<>"']/g, '') + '">Zur bisherigen Version 1 wechseln</a> <span class="muted">– Ihre Daten in v2 bleiben im Browser.</span></p>', (el) => {
       const senden = el.querySelector('#rmSenden'); const msg = el.querySelector('#rmMsg');
       el.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => {
         daumen = b.dataset.rm;

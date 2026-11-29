@@ -121,7 +121,7 @@
         el.querySelector('#umzJa').onclick = async (ev) => {
           ev.target.disabled = true;
           try {
-            const anzahl = await A.sicherungEinspielen(d, true);
+            const anzahl = await A.sicherungEinspielen(d, true, true);
             // Übrige Einstellungen (Konto-Anmeldung, Laborberichte, Bilanz …) nur, wo hier noch nichts steht
             Object.entries(d.ls && typeof d.ls === 'object' ? d.ls : {}).forEach(([k, v]) => {
               if (/^agffV2[A-Za-z]{0,30}$/.test(k) && !OHNE.has(k) && typeof v === 'string' && v.length < 2000000 && ls.get(k) === null) ls.set(k, v);

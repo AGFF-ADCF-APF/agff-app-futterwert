@@ -319,6 +319,9 @@ def konto_cloud():
         k = _konto(conn)
         if not k:
             return _err('NOT_FOUND', 404)
+        if an and app == 'wiese':
+            # «Wiese in der Cloud» ist abgeschaltet (24.11.2026): Pratum gleicht diese Daten mit eigener Cloud ab
+            return jsonify({'error': 'UMGEZOGEN', 'ziel': '/pratum/'}), 409
         if an:
             c = body.get('consent') or {}
             if c.get('accepted') is not True or c.get('version') != CONSENT_VERSION_KONTO:

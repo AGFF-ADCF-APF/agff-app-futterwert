@@ -51,17 +51,36 @@
       if (storageOk) save();
     }
   }
-  let saveTimer = null;
+  let saveTimer = null; let ungespeichert = false; let neuZeichnen = false;
   function save() {
-    clearTimeout(saveTimer);
+    clearTimeout(saveTimer); ungespeichert = true;
     saveTimer = setTimeout(() => {
+      ungespeichert = false;
       try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) { storageOk = false; toast('Speichern im Browser nicht möglich – bitte PDF/JSON sichern.'); }
       if (window.Konto) window.Konto.geaendert('futter');
     }, 150);
     if (!db._persistAsked && navigator.storage && navigator.storage.persist) { db._persistAsked = true; navigator.storage.persist().catch(() => {}); }
   }
-  function flush() { clearTimeout(saveTimer); try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
+  /** Ungespeichertes sofort schreiben (beim Verlassen der Seite). Ohne offene Änderung nichts schreiben: Futter und Pratum teilen auf
+   *  app.graswachstum.ch den Speicher «agffV2», und ein länger offenes Fenster hätte sonst beim Schliessen die neueren Daten des anderen überschrieben. */
+  function flush() { clearTimeout(saveTimer); if (!ungespeichert) return; ungespeichert = false; try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
   window.addEventListener('pagehide', flush);
+  /** Anlässe und Proben zweier Fassungen vereinen: gleiche Kennung → die neuere (updatedAt) gewinnt, sonst beide behalten. */
+  function vereinen(lokal, fremd) {
+    const eins = (a, b) => { const m = new Map(); b.concat(a).forEach((x) => { const y = m.get(x.id); if (!y || (x.updatedAt || x.createdAt || '') >= (y.updatedAt || y.createdAt || '')) m.set(x.id, x); }); return [...m.values()]; };
+    return Object.assign({}, lokal, { anlaesse: eins(lokal.anlaesse, fremd.anlaesse), proben: eins(lokal.proben, fremd.proben),
+      tombstones: [...new Set((lokal.tombstones || []).concat(fremd.tombstones || []))] });
+  }
+  // Ein anderes Fenster (diese oder die andere App) hat «agffV2» geändert: den neuen Stand übernehmen, damit dieses Fenster ihn beim
+  // nächsten Speichern nicht mit einer alten Fassung überschreibt. Steht hier selbst noch etwas aus, werden beide Fassungen vereint.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORE_KEY || e.storageArea !== localStorage) return;
+    let fremd;
+    try { fremd = Model.cleanDb(JSON.parse(e.newValue || 'null') || {}); } catch (er) { return; }
+    if (ungespeichert) { db = vereinen(db, fremd); save(); } else db = Object.assign(fremd, { _persistAsked: db._persistAsked || fremd._persistAsked });
+    if (document.visibilityState === 'hidden') render(); else neuZeichnen = true;
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && neuZeichnen) { neuZeichnen = false; render(); } });
 
   const anlassById = (id) => db.anlaesse.find((a) => a.id === id);
   const probeById = (id) => db.proben.find((p) => p.id === id);
@@ -359,6 +378,10 @@
   const FUTTER_URL = (window.AGFF_V2 || {}).futterUrl || '/futter/v2/';
   const WIESE_URL = (window.AGFF_V2 || {}).wieseUrl || '/wiese/';
   const LOKAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  // Version 1: auf dem Home-Server eine Ebene höher (../), auf all-inkl unter apps.graswachstum.ch/futter/ (v1Url aus bauen.py).
+  // Liegt v1 auf einer anderen Adresse, gibt es weder ihren Browserspeicher noch ihre API (kein CORS): Übernahme dann nicht hier.
+  const V1_URL = CFG.v1Url || '../';
+  const V1_FREMD = (() => { try { return new URL(V1_URL, location.href).origin !== location.origin; } catch (e) { return true; } })();
   const NUR_WIESE = ['wiese', 'fotopunkte', 'aufnahmen'];
   function appVon(r) { if (!MODUS_WIESE && !LOKAL) return 'futter'; if (MODUS_WIESE && r.name === 'probe') return 'wiese'; return WIESE_ROUTEN.includes(r.name) ? 'wiese' : NEUTRAL_ROUTEN.includes(r.name) ? (MODUS_WIESE ? 'wiese' : (appStand.aktiv || 'futter')) : 'futter'; }
   const APP_ICON = {
@@ -453,7 +476,7 @@
       '<li><a class="item" href="#/pool" aria-current="' + (r.name === 'pool') + '"><span class="avatar" style="background:var(--surface-2);color:var(--ink-2)">' + I.table.replace('<svg', '<svg width="22" height="22"') + '</span><span><span class="t">Musterproben</span><span class="s">Öffentlicher Probenpool mit Laborwerten</span></span></a></li>' +
       '<li><a class="item" href="#/hilfe" aria-current="' + (r.name === 'hilfe') + '"><span class="avatar" style="background:var(--surface-2);color:var(--ink-2)">?</span><span><span class="t">Hilfe & Merkblätter</span><span class="s">Unterlagen, Pflanzentabelle, Quellen</span></span></a></li>' +
       '<li><a class="item" href="#/mediathek" aria-current="' + (r.name === 'mediathek') + '"><span class="avatar" style="background:var(--surface-2);color:var(--ink-2)">▶</span><span><span class="t">Mediathek</span><span class="s">Videos zu Anwelken, Heu und Silage</span></span></a></li>' +
-      '<li><a class="item" href="../"><span class="avatar" style="background:var(--surface-2);color:var(--ink-2)">v1</span><span><span class="t">Zur bisherigen Version</span><span class="s">Futterwert-Rechner v1</span></span></a></li>' +
+      '<li><a class="item" href="' + esc(V1_URL) + '"><span class="avatar" style="background:var(--surface-2);color:var(--ink-2)">v1</span><span><span class="t">Zur bisherigen Version</span><span class="s">Futterwert-Rechner v1</span></span></a></li>' +
       '</ul>' + appLinkUnten();
   }
 
@@ -565,7 +588,7 @@
 
   function renderWelcome() {
     const f = (ico, t, d) => '<div class="feature"><span class="fi">' + ico + '</span><div><b>' + t + '</b><div class="muted small">' + d + '</div></div></div>';
-    return '<div class="bar"><h2>Willkommen</h2><a class="btn sm ghost" href="../">v1</a></div><div class="welcome">' +
+    return '<div class="bar"><h2>Willkommen</h2><a class="btn sm ghost" href="' + esc(V1_URL) + '">v1</a></div><div class="welcome">' +
       '<h2>Futter beurteilen – im Feld, am Silo, im Büro.</h2><p class="muted">Die digitale Fassung der AGFF-Schlüssel K3a (Dürrfutter), K3b (Grassilage) und K3c (Maissilage) – mit den farbigen Beurteilungsrädern, sofortiger Nährwertschätzung und Vergleich ganzer Anlässe.</p>' +
       f(I.wheel, 'Beurteilungsrad zum Antippen', 'Geruch, Farbe, Gärung: Ausprägung im Rad oder in grossen Schaltflächen wählen – Punkte und Korrekturen rechnen live mit.') +
       f(I.lock, 'Daten bleiben bei Ihnen', 'Alles wird nur in diesem Browser gespeichert und funktioniert auch offline. Auf den Server kommt nur, was Sie ausdrücklich freigeben.') +
@@ -1054,7 +1077,8 @@
         db.prefs.beitragen && db.prefs.beitragConsent ? '<div class="row"><span class="chip gut">eingeschaltet</span><span class="small muted grow">' + db.proben.filter((x) => x.beitrag).length + ' Proben beigetragen</span><button class="btn danger sm" data-act="beitrag-aus">Ausschalten und alle zurückziehen</button></div>'
           : '<button class="btn" data-act="beitrag-ein">Anonym beitragen einschalten …</button>') + '<p style="margin:10px 0 0"><a href="#/schweiz">Auswertung Schweiz ansehen (Karte, Höhenzonen) →</a></p>' +
       q('Daten aus der bisherigen Version (v1)', 'Wiesenfutter (Grünfutter, Grassilage, Dürrfutter), Silomais und Ganzpflanzensilage werden übernommen; die Sensorik von v1 hatte teilweise andere Skalen und wird als «bitte prüfen» markiert. Die v1-Daten selbst bleiben unverändert.',
-        '<div class="row"><button class="btn" data-act="v1-local"' + (v1local ? '' : ' disabled') + '>' + v1local + ' lokal gespeicherte v1-Proben übernehmen</button><button class="btn" data-act="v1-server">Meine Proben vom v1-Server laden …</button></div>') +
+        (V1_FREMD ? '<p class="small" style="margin:0">Version 1 läuft weiter unter <a href="' + esc(V1_URL) + '">' + esc(V1_URL.replace(/^https?:\/\//, '')) + '</a>. Weil sie auf einer anderen Adresse liegt, lassen sich ihre Proben hier noch nicht übernehmen.</p>'
+          : '<div class="row"><button class="btn" data-act="v1-local"' + (v1local ? '' : ' disabled') + '>' + v1local + ' lokal gespeicherte v1-Proben übernehmen</button><button class="btn" data-act="v1-server">Meine Proben vom v1-Server laden …</button></div>')) +
       q('Einstellungen', '', '<div class="grid2"><label class="field"><span>Mein Name (Vorschlag für «Beurteilt von»)</span><input class="input" data-pref="beurteiler" value="' + esc(db.prefs.beurteiler) + '"></label>' +
         '<label class="field"><span>Gewicht Referenzkuh (kg)</span><input class="input" inputmode="numeric" data-pref="kuhGewicht" value="' + esc(db.prefs.kuhGewicht) + '"></label>' +
         '<label class="field"><span>Gewicht Mastmuni (kg, ' + K3.MAST.LG_MIN + '–' + K3.MAST.LG_MAX + ')</span><input class="input" inputmode="numeric" data-pref="mastGewicht" value="' + esc(mastGewicht()) + '"></label></div>' +
@@ -1064,7 +1088,7 @@
           '<div class="seg" role="group" aria-label="Sprache des Traktors">' + [['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano']].map(([v, t]) => '<button data-act="assist-sprache" data-val="' + v + '" lang="' + v + '" aria-pressed="' + (window.Assistent.sprache === v) + '">' + t + '</button>').join('') + '</div>' +
           '<button class="btn sm ghost" data-act="assist-reset">Alle Hilfen nochmals zeigen</button></div>' : '') +
         '<div class="seg" style="margin-top:12px">' + [['', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([v, t]) => '<button data-act="theme" data-val="' + v + '" aria-pressed="' + ((document.documentElement.dataset.theme || '') === v) + '">' + t + '</button>').join('') + '</div>') +
-      q('Alles löschen', 'Entfernt alle v2-Daten aus diesem Browser. Auf dem Server gespeicherte Anlässe bleiben bestehen, bis Sie sie dort löschen.', '<button class="btn danger" data-act="wipe">Alle lokalen Daten löschen</button>') +
+      q('Alles löschen', 'Entfernt alle Anlässe und Proben mit ihren Fotos aus diesem Browser. Auf dem Server gespeicherte Anlässe bleiben bestehen, bis Sie sie dort löschen. Wiesenaufnahmen, Fotopunkte und Referenzbilder gehören zu Pratum und bleiben.', '<button class="btn danger" data-act="wipe">Alle lokalen Daten löschen</button>') +
       '<p class="small muted">Version ' + esc(CFG.version) + ' · Grundlage: AGFF-Merkblätter K3a (2022), K3b (2023), K3c (2021); Nährwerte Agroscope.</p></div>';
   }
 
@@ -1536,14 +1560,15 @@
    * Kennung gewinnt die neuere Fassung. Ist dieses Gerät noch leer (Umzug), werden auch die Einstellungen übernommen
    * (u. a. die Geräte-Kennung für «Eigene» Proben in Gruppen). Liefert die Anzahlen.
    */
-  async function sicherungEinspielen(obj, mitEinstellungen) {
+  async function sicherungEinspielen(obj, mitEinstellungen, mitWiese) {
     const neu = Model.cleanDb(obj.db);
     let nf = 0;
     for (const f of (Array.isArray(obj.fotos) ? obj.fotos : [])) {
       if (!f || !Model.FOTO_ID_RE.test(f.id || '') || typeof f.data !== 'string' || !/^image\/(webp|jpeg)$/.test(f.mime || '')) continue;
       try { const bin = Uint8Array.from(atob(f.data), (ch) => ch.charCodeAt(0)); await F.ablegen(f.id, f.probeId, new Blob([bin], { type: f.mime })); nf++; } catch (er) { /* defektes Foto überspringen */ }
     }
-    window.Wiese.wiederherstellen(obj.wiese);
+    // Wiese-Daten gehören Pratum: nur beim Umzug von der alten Adresse ergänzen (nie umschreiben); aus einer Datei stellt sie Pratum wieder her
+    if (mitWiese) window.Wiese.wiederherstellen(obj.wiese);
     if (mitEinstellungen && !db.proben.length && !db.anlaesse.length) db.prefs = Object.assign({}, db.prefs, neu.prefs);
     neu.anlaesse.forEach((a) => { const l = anlassById(a.id); if (!l) db.anlaesse.push(a); else if ((a.updatedAt || '') > (l.updatedAt || '')) Object.assign(l, a); });
     neu.proben.forEach((p) => { const l = probeById(p.id); if (!l) db.proben.push(p); else if ((p.updatedAt || '') > (l.updatedAt || '')) Object.assign(l, p); });
@@ -1559,9 +1584,10 @@
     if (obj.f === 'agff-futter-backup') {
       sheet('<h2>Sicherung wiederherstellen?</h2><p>' + obj.db.anlaesse.length + ' Anlässe und ' + obj.db.proben.length + ' Proben. Vorhandene Einträge mit gleicher Kennung werden durch die neuere Fassung ersetzt.</p><div class="row"><button class="btn ghost grow" data-close>Abbrechen</button><button class="btn primary grow" id="doRestore">Wiederherstellen</button></div>', (el) => {
         el.querySelector('#doRestore').onclick = async () => {
-          const n = await sicherungEinspielen(obj, false);
+          const n = await sicherungEinspielen(obj, false, false);
           if (n.fotos) toast(n.fotos + ' Fotos wiederhergestellt.');
-          closeSheet(); render(); toast('Sicherung wiederhergestellt.');
+          const w = obj.wiese || {}; const nWiese = ['aufnahmen', 'fotopunkte', 'referenzen'].reduce((s, k) => s + (Array.isArray(w[k]) ? w[k].length : 0), 0);
+          closeSheet(); render(); toast('Sicherung wiederhergestellt.' + (nWiese ? ' ' + nWiese + ' Wiesen-Einträge (Aufnahmen, Fotopunkte) bitte in Pratum einlesen: Hilfe → Daten und Sicherung.' : ''));
         };
       });
       return;
@@ -1913,7 +1939,8 @@
       }
       case 'v1-local': { let arr = []; try { arr = JSON.parse(localStorage.getItem('agffLocalSavedProbes') || '[]'); } catch (er) { /* leer */ } importV1(arr.map((x) => Object.assign({ probeNr: x.meta && x.meta.probeNr, beurteiler: x.meta && x.meta.beurteiler }, x))); break; }
       case 'v1-server': sheetV1Server(); break;
-      case 'wipe': if (confirm('Wirklich alle lokalen v2-Daten inkl. Fotos löschen? Das kann nicht rückgängig gemacht werden.')) { db = emptyDb(); flush(); window.Wiese.allesLoeschen(); F.aufraeumen([]).catch(() => {}); fotoUrls.clear(); go('#/'); } break;
+      // Nur Futter-Daten (Speicher «agffV2»). Wiesenaufnahmen, Fotopunkte, Referenzbilder und deren Fotos gehören Pratum (gleicher Browserspeicher) und bleiben.
+      case 'wipe': if (confirm('Wirklich alle Anlässe und Proben mit ihren Fotos auf diesem Gerät löschen (auch Grünfutter-Schätzungen aus Pratum)? Das kann nicht rückgängig gemacht werden. Wiesenaufnahmen, Fotopunkte und Referenzbilder von Pratum bleiben.')) { db = emptyDb(); save(); flush(); F.aufraeumen(window.Wiese.fotoIds()).catch(() => {}); fotoUrls.clear(); go('#/'); } break;
       case 'foto-neu': fotoNeu(probeById(id), t.dataset.art); break;
       case 'labor-import': {
         const pr = probeById(id); if (guardRO(pr)) break;

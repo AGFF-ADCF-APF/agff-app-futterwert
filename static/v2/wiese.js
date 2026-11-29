@@ -835,8 +835,8 @@
     4: { 3: ['ref-lz3a', 'ref-lz3b'], 4: ['ref-lz4'] },
     5: { 3: ['ref-hf3'], 4: ['ref-hf4'] },
   };
-  function refsLaden() {
-    const z = lesen(KEY_REF);
+  function refsLaden(liste) {
+    const z = liste !== undefined ? liste : lesen(KEY_REF);
     return (Array.isArray(z) ? z : []).filter((r) => r && ID_RE.test(r.id || '') && r.lp >= 0 && r.lp <= 5 && r.st >= 1 && r.st <= 7).slice(-40);
   }
   function referenzen(lp) {
@@ -934,8 +934,8 @@
   // =====================================================================
   // 5 Fotopunkte
   // =====================================================================
-  function fpLaden() {
-    const z = lesen(KEY_FP);
+  function fpLaden(liste) {
+    const z = liste !== undefined ? liste : lesen(KEY_FP);
     return (Array.isArray(z) ? z : []).filter((p) => p && ID_RE.test(p.id || '') && typeof p.name === 'string').map((p) => ({
       id: p.id, name: p.name.slice(0, 80), notiz: typeof p.notiz === 'string' ? p.notiz.slice(0, 500) : '',
       lat: typeof p.lat === 'number' && Math.abs(p.lat) <= 90 ? p.lat : null, lon: typeof p.lon === 'number' && Math.abs(p.lon) <= 180 ? p.lon : null,
@@ -1341,13 +1341,17 @@
       (a.wuchshoehe ? '<span class="small muted">Wuchshöhe ≈ ' + a.wuchshoehe + ' cm' + (a.hoeheN > 1 ? ' (' + a.hoeheN + ' Messungen)' : '') + '</span>' : '') + '</div>';
   }
   function fotoIds() { return fpLaden().flatMap((p) => p.fotos.map((f) => f.id)).concat(refsLaden().map((r) => r.id)); }
-  function sicherung() { return { fotopunkte: fpLaden(), referenzen: refsLaden(), aufnahmen: global.Aufnahme ? global.Aufnahme.sicherung() : [] }; }
+  // Fotopunkte, Referenzbilder und Aufnahmen gehören seit 24.11.2026 Pratum (gleicher Browserspeicher auf app.graswachstum.ch).
+  // Diese App kennt deren neuere Felder nicht: Sie sichert die Einträge darum unverändert (roh) und schreibt vorhandene nie um.
+  const roh = (k) => { const z = lesen(k); return (Array.isArray(z) ? z : []).filter((x) => x && typeof x === 'object' && !Array.isArray(x) && ID_RE.test(x.id || '')); };
+  function sicherung() { return { fotopunkte: roh(KEY_FP), referenzen: roh(KEY_REF), aufnahmen: global.Aufnahme ? global.Aufnahme.sicherung() : [] }; }
+  /** Nur für den Umzug von der alten Adresse: ergänzt fehlende Einträge, vorhandene bleiben unverändert (auch die Felder, die nur Pratum kennt). */
   function wiederherstellen(w) {
     if (!w || typeof w !== 'object') return;
-    const alt = fpLaden(); const fp = Array.isArray(w.fotopunkte) ? w.fotopunkte : [];
-    schreiben(KEY_FP, alt.concat(fp.filter((x) => x && !alt.some((a) => a.id === x.id)))); FP = fpLaden();
-    const ar = refsLaden(); const rf = Array.isArray(w.referenzen) ? w.referenzen : [];
-    schreiben(KEY_REF, ar.concat(rf.filter((x) => x && !ar.some((a) => a.id === x.id))));
+    const fpRoh = roh(KEY_FP); const fpNeu = fpLaden(Array.isArray(w.fotopunkte) ? w.fotopunkte : []).filter((x) => !fpRoh.some((a) => a.id === x.id));
+    if (fpNeu.length) { schreiben(KEY_FP, fpRoh.concat(fpNeu)); FP = fpLaden(); }
+    const rfRoh = roh(KEY_REF); const rfNeu = refsLaden(Array.isArray(w.referenzen) ? w.referenzen : []).filter((x) => !rfRoh.some((a) => a.id === x.id));
+    if (rfNeu.length) schreiben(KEY_REF, rfRoh.concat(rfNeu));
     if (global.Aufnahme && Array.isArray(w.aufnahmen)) global.Aufnahme.wiederherstellen(w.aufnahmen);
   }
   function allesLoeschen() { try { localStorage.removeItem(KEY_FP); localStorage.removeItem(KEY_REF); } catch (e) { /* ignore */ } FP = []; RS = null; HS = null; if (global.Aufnahme) global.Aufnahme.allesLoeschen(); }

@@ -651,8 +651,17 @@ def load_machine_catalog_grouped():
     return {'categories': categories, 'machines': machines}
 
 # --- ROUTEN ---
-# Ziel für «Ins Wiesenjournal übernehmen» (nur Futterwerte, keine Betriebsdaten); Vorgabe die Dev-Umgebung des Journals
-WIESENJOURNAL_URL = os.environ.get('WIESENJOURNAL_URL', 'https://dev-app.graswachstum.ch/journal/')
+# Ziel für «Ins Wiesenjournal übernehmen» (nur Futterwerte, keine Betriebsdaten). Leer = Knopf ausgeblendet (Vorgabe, solange das
+# Journal nicht öffentlich ist: dev-app ist für die Öffentlichkeit gesperrt). Für Tests z. B. https://dev-app.graswachstum.ch/journal/
+WIESENJOURNAL_URL = os.environ.get('WIESENJOURNAL_URL', '')
+# Ziel der Ecke «v2 testen (Beta)»: Futter v2 läuft seit 24.11.2026 auf all-inkl; die Kopie unter /futter/v2/ ist nur noch Umzugshilfe
+V2_URL = os.environ.get('V2_URL', 'https://app.graswachstum.ch/futter/')
+
+
+@app.context_processor
+def _v2_url():
+    return {'v2_url': V2_URL}
+
 
 @app.route('/')
 def index(): return render_template('index.html', wiesenjournal_url=WIESENJOURNAL_URL)

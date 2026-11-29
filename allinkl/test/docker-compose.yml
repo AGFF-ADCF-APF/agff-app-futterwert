@@ -21,6 +21,8 @@ services:
       - ../_bau:/app:ro
       - ../_bau/public:/var/www/html/futter:ro
       - ../_bau/public:/var/www/html/wiese:ro
+      # Pratum unter derselben Adresse wie auf all-inkl (gemeinsamer Browserspeicher), für gemeinsam_browser.sh
+      - ${PRATUM_PUBLIC:-../../../agff-app-pratum/public}:/var/www/html/pratum:ro
       - ./konfig.test.php:/konfig/konfig.php:ro
       - daten:/daten
     ports: ["127.0.0.1:5097:80"]

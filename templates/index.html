@@ -6877,7 +6877,7 @@
   @media (max-width: 640px) { body > header, body > div > header, header.sticky { padding-right: 58px; } }
   @media print { .v2-ecke { display: none; } }
 </style>
-<div class="v2-ecke"><a href="v2/" title="Neue Version 2 (Beta) ausprobieren – mit Beurteilungsrädern, Kursen und Fotos. Daten bleiben im Browser.">Try v2 (Beta)</a></div>
+<div class="v2-ecke"><a href="{{ v2_url }}" title="Neue Version 2 (Beta) ausprobieren – mit Beurteilungsrädern, Kursen und Fotos. Daten bleiben im Browser.">Try v2 (Beta)</a></div>
 <script>
   (function () { // Text der Ecke in der Sprache des Browsers
     var l = ((navigator.languages && navigator.languages[0]) || navigator.language || 'de').slice(0, 2).toLowerCase();
@@ -8106,12 +8106,12 @@
                         Nächste Probe beurteilen
                     </button>
 
-                    <div>
+                    {% if wiesenjournal_url %}<div>
                         <button id="wiesenjournalBtn" type="button" class="w-full py-3 bg-white border border-emerald-700 text-emerald-800 font-bold rounded hover:bg-emerald-50 transition-colors">
                             Ins Wiesenjournal übernehmen
                         </button>
                         <p class="mt-1 text-xs text-gray-600">Öffnet das AGFF Wiesenjournal mit diesen Futterwerten (NEL, RP, APDE, TS-Vorschlag) als Futtermittel für die Stallration. Übergeben werden nur die Futterwerte, im Browser.</p>
-                    </div>
+                    </div>{% endif %}
 
                 </div>
 
