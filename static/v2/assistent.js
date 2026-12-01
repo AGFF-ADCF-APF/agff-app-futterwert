@@ -3,6 +3,9 @@
  * - Meldet sich beim ersten Besuch eines Schritts/Faktors von selbst, danach nur auf Antippen.
  * - «Ruhe» schickt ihn schlafen (zZ); Antippen weckt ihn wieder. Auch in den Einstellungen schaltbar.
  * - Sprache umschaltbar: «einfach» (Alltagssprache) oder «fachlich» (Hintergründe, Zahlen).
+ * - Auftritt (Auftrag Martin 01.12.2026): beim ersten Erscheinen in einer Sitzung fährt er verzögert ein, ruckelnd und mit etwas
+ *   Rauch, damit er auffällt; ist er nicht stumm, begrüsst er beim allerersten Besuch mit einer kleinen Sprechblase.
+ *   Ohne Bewegung, wenn das Gerät «weniger Bewegung» wünscht.
  * Zustand nur auf diesem Gerät (localStorage, Bequemlichkeit – keine Daten zur Probe).
  */
 (function (global) {
@@ -17,7 +20,7 @@
     let sp = ['de', 'fr', 'it'].includes(z.sprache) ? z.sprache : null;
     if (!sp) { try { const l = ((navigator.languages && navigator.languages[0]) || navigator.language || '').slice(0, 2).toLowerCase(); sp = l === 'fr' || l === 'it' ? l : 'de'; } catch (e) { sp = 'de'; } }
     return { ruhe: z.ruhe === true, stufe: z.stufe === 'fachlich' ? 'fachlich' : 'einfach', sprache: sp, gesehen: Array.isArray(z.gesehen) ? z.gesehen.filter((x) => typeof x === 'string').slice(-200) : [],
-      gelesen: Array.isArray(z.gelesen) ? z.gelesen.filter((x) => typeof x === 'string').slice(-200) : [] };
+      gelesen: Array.isArray(z.gelesen) ? z.gelesen.filter((x) => typeof x === 'string').slice(-200) : [], begruesst: z.begruesst === true };
   }
   let Z = zustand();
   const merken = () => { try { localStorage.setItem(KEY, JSON.stringify(Z)); } catch (e) { /* privat: dann eben jedes Mal */ } };
@@ -279,7 +282,7 @@
   };
 
   // ---------- Sprache (Deutsch / Französisch) ----------
-  const UD = { teaser: 'Soll ich dir helfen? Tipp mich an.', teaserFutter: 'Fragen zu deinem Futter? Ich habe Tipps.', teaserWiese: 'Fragen zu deiner Wiese? Ich habe Tipps.',
+  const UD = { teaser: 'Soll ich dir helfen? Tipp mich an.', hallo: 'Hallo! Ich bin der Traktor.', halloText: 'Ich helfe dir bei jedem Schritt – tipp mich an.', teaserFutter: 'Fragen zu deinem Futter? Ich habe Tipps.', teaserWiese: 'Fragen zu deiner Wiese? Ich habe Tipps.',
     radBedienung: '<b>So geht das Rad:</b> Faktor im Rad antippen – er dreht sich nach oben und wird gross. Dann die passende Ausprägung antippen (auch den Punkt am Rand) oder unten in Ruhe auswählen.', berFutter: 'Fragen zu deinem Futter', berWiese: 'Fragen zu deiner Wiese', erinnert: 'Erinnert an', vorgehen: 'So gehst du vor', riechen: '👃 So riechst du richtig', riechenTitel: 'So riechst du richtig',
     verstanden: 'Verstanden', einfach: 'Einfach', fachlich: 'Fachlich', ruhe: 'Ruhe, bitte', stumm: 'Stumm schalten', einstellungen: 'Einstellungen', schliessen: 'Schliessen', sprache: 'Sprache', bildQuelle: 'Quelle: AGFF / AGRIDEA',
     schlaeft: 'Der Traktor schläft. Antippen weckt ihn wieder.', btnLabel: 'Traktor-Assistent: Hilfe zu diesem Schritt' };
@@ -357,7 +360,7 @@
     if (el) return el;
     el = document.createElement('div');
     el.className = 'assist';
-    el.innerHTML = '<div class="assist-bubble" role="dialog" aria-live="polite" hidden></div><button type="button" class="assist-btn" aria-label="' + U().btnLabel + '">' + TRAKTOR + '<span class="zz" aria-hidden="true">zZ</span></button>';
+    el.innerHTML = '<div class="assist-bubble" role="dialog" aria-live="polite" hidden></div><button type="button" class="assist-btn" aria-label="' + U().btnLabel + '">' + TRAKTOR + '<span class="zz" aria-hidden="true">zZ</span><span class="rauch" aria-hidden="true"><i></i><i></i><i></i></span></button>';
     document.body.appendChild(el);
     el.addEventListener('click', klick);
     return el;
@@ -383,13 +386,41 @@
       '';
   }
 
+  // ---------- Auftritt: verzögert einfahren (einmal je Sitzung), Begrüssung beim allerersten Besuch ----------
+  const ANFAHRT_KEY = 'agffV2TraktorDa';
+  const WENIG_BEWEGUNG = () => { try { return global.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  let anfahrt = null;       // null = noch nicht entschieden, 'laeuft' = unterwegs, 'da' = angekommen
+  let nachAnkunft = null;   // Angebot, das bis zur Ankunft wartet: { key }
+  function auftritt() {
+    if (anfahrt) return;
+    let schonDa = false;
+    try { schonDa = sessionStorage.getItem(ANFAHRT_KEY) === '1'; sessionStorage.setItem(ANFAHRT_KEY, '1'); } catch (e) { /* ohne Sitzungsspeicher: jedes Laden */ }
+    if (schonDa || WENIG_BEWEGUNG()) { anfahrt = 'da'; return; }
+    anfahrt = 'laeuft'; el.classList.add('anfahrt');
+    setTimeout(() => {
+      el.classList.add('faehrt');
+      const btn = el.querySelector('.assist-btn');
+      const fertig = () => { btn.removeEventListener('animationend', ende); el.classList.remove('anfahrt', 'faehrt'); anfahrt = 'da'; angekommen(); };
+      const ende = (e) => { if (e.target === btn && e.animationName === 'tk-einfahren') fertig(); };
+      btn.addEventListener('animationend', ende);
+      setTimeout(() => { if (anfahrt === 'laeuft') fertig(); }, 4000);   // falls kein animationend kommt (verstecktes Fenster)
+    }, 1400);
+  }
+  function angekommen() {
+    if (!el || el.hidden || !aktKey) { nachAnkunft = null; return; }
+    if (offen) { nachAnkunft = null; if (!Z.begruesst) { Z.begruesst = true; merken(); } return; }   // schon angetippt: nicht dazwischenreden
+    if (!Z.ruhe && !Z.begruesst) { Z.begruesst = true; merken(); zeigen(aktKey, true, true); nachAnkunft = null; return; }
+    if (nachAnkunft && !Z.ruhe) zeigen(nachAnkunft.key, true);
+    nachAnkunft = null;
+  }
+
   let teaserTimer = null;
-  /** kurz = nur ein Angebot («Soll ich helfen?»), das beim Antippen aufgeht – verdeckt keine Antworten. */
-  function zeigen(key, kurz) {
+  /** kurz = nur ein Angebot («Soll ich helfen?»), das beim Antippen aufgeht – verdeckt keine Antworten. gruss = Begrüssung beim ersten Besuch. */
+  function zeigen(key, kurz, gruss) {
     baue(); aktKey = key; offen = true; clearTimeout(teaserTimer);
     const b = el.querySelector('.assist-bubble');
     const u = U();
-    b.innerHTML = kurz ? '<button type="button" class="assist-teaser" data-as="mehr"' + LANG() + '><b>' + app().esc(TT(key).titel) + '</b><span>' + (aktCtx ? (aktCtx.aufnahme ? u.teaserWiese : u.teaserFutter) : u.teaser) + '</span></button>' : bubbleHtml(key);
+    b.innerHTML = kurz ? '<button type="button" class="assist-teaser" data-as="mehr"' + LANG() + '><b>' + app().esc(gruss ? (u.hallo || UD.hallo) : TT(key).titel) + '</b><span>' + (gruss ? (u.halloText || UD.halloText) : aktCtx ? (aktCtx.aufnahme ? u.teaserWiese : u.teaserFutter) : u.teaser) + '</span></button>' : bubbleHtml(key);
     b.classList.toggle('kurz', !!kurz); b.hidden = false;
     el.classList.add('offen');
     const gk = aktCtx ? aktCtx.angebot : key;
@@ -450,8 +481,14 @@
     const gk = aktCtx ? aktCtx.angebot : key;
     const wechsel = gk !== aktGk; aktGk = gk;
     aktKey = key;
+    auftritt();
+    if (anfahrt === 'laeuft') {   // unterwegs: Angebote warten bis zur Ankunft
+      nachAnkunft = wechsel && !Z.gesehen.includes(gk) ? { key } : nachAnkunft && wechsel ? null : nachAnkunft;
+      return;
+    }
     if (wunsch && !Z.ruhe) { if (wechsel || !offen) zeigen(key); return; }  // geöffnet lassen, Inhalt nachführen
     if (offen && wechsel) schliessen();
+    if (!Z.ruhe && !Z.begruesst) { Z.begruesst = true; merken(); zeigen(key, true, true); return; }   // ohne Einfahren (weniger Bewegung, schon da)
     if (wechsel && !Z.ruhe && !Z.gesehen.includes(gk)) zeigen(key, true);
     else mimik(false);
   }
@@ -464,6 +501,6 @@
     get sprache() { return Z.sprache; },
     set sprache(v) { Z.sprache = ['fr', 'it'].includes(v) ? v : 'de'; merken(); if (offen && aktKey) zeigen(aktKey); },
     set stufe(v) { Z.stufe = v === 'fachlich' ? 'fachlich' : 'einfach'; merken(); if (offen && aktKey) zeigen(aktKey); },
-    zuruecksetzen() { Z.gesehen = []; Z.gelesen = []; merken(); },
+    zuruecksetzen() { Z.gesehen = []; Z.gelesen = []; Z.begruesst = false; merken(); try { sessionStorage.removeItem(ANFAHRT_KEY); } catch (e) { /* ignore */ } },
   };
 })(window);

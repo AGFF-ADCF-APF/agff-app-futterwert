@@ -439,6 +439,7 @@
 
   const U = {
     teaser: 'Posso aiutarla? Mi tocchi.',
+    hallo: 'Buongiorno! Sono il trattore.', halloText: 'La aiuto a ogni passo – mi tocchi.',
     teaserFutter: 'Domande sul suo foraggio? Ho dei consigli.',
     teaserWiese: 'Domande sul suo prato? Ho dei consigli.',
     berFutter: 'Domande sul suo foraggio', berWiese: 'Domande sul suo prato',

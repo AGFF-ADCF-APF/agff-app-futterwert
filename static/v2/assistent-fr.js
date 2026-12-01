@@ -443,6 +443,7 @@
   // ---------- Textes de l’interface ----------
   const U = {
     teaser: 'Puis-je vous aider ? Touchez-moi.',
+    hallo: 'Bonjour ! Je suis le tracteur.', halloText: 'Je vous aide à chaque étape – touchez-moi.',
     teaserFutter: 'Des questions sur votre fourrage ? J’ai des conseils.',
     teaserWiese: 'Des questions sur votre prairie ? J’ai des conseils.',
     berFutter: 'Questions sur votre fourrage', berWiese: 'Questions sur votre prairie',
