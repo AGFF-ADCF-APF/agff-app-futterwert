@@ -974,6 +974,40 @@
       '<p class="small muted" style="margin:8px 0 0">Milch (kg/Tag), die eine Kuh von ' + m.kuhGewicht + ' kg allein mit diesem Futter bilden könnte – ' + verzehrText(m, 'geschätzt aus NEL, Merkblatt 3') + ', Bedarf nach Agroscope, wie Futterwert-Rechner v1. Der kleinste der drei Werte begrenzt; ergänzende Futtermittel können ihn ausgleichen.</p>' + tierKnopf(p, 'kuh', m.kuhGewicht) + '</div>';
   }
 
+  // ---------- Ins Wiesenjournal (Auftrag Martin 04.12.2026) ----------
+  // Zwei Ziele im Journal: Futtermittel für die Stallration (futtermittel/neu) und Futterwerte eines Schnitts (ernte/futterwert).
+  // Nur die Werte in der Adresse, keine Betriebsdaten, kein Abruf zwischen Servern; das Journal prüft und speichert erst nach Bestätigung
+  // (agff-app-journal src/lib/weideEinrichten.ts futterwertLesen). Das Journal gibt es erst auf dev: auf live sind die Knöpfe aus.
+  const JOURNAL_URL = /^dev-/.test(location.hostname) || LOKAL ? 'https://dev-app.graswachstum.ch/journal/' : '';
+  const JOURNAL_TS = { heu: 88, gras: 35, gruen: 16, mais: 32, gps: 35 };   // TS-Vorschlag (% FS) wie in v1, im Journal änderbar
+  function journalUrl(p, res, ziel) {
+    const w = res.werte || {};
+    const zahl = (v, a, b) => (typeof v === 'number' && isFinite(v) && v >= a && v <= b ? v : null);
+    const nel = zahl(w.nel, 3, 9.5); if (!JOURNAL_URL || nel == null) return '';
+    const u = new URL(ziel, JOURNAL_URL); const q = u.searchParams;
+    const typ = K3.TYPEN[p.typ]; const bez = String((p.kopf && p.kopf.bez) || '').trim();
+    q.set('name', ((typ ? typ.kurz : 'Futter') + (bez ? ' – ' + bez : '')).slice(0, 80));
+    if (ziel === 'futtermittel/neu') q.set('gruppe', 'grund');
+    q.set('nel', nel.toFixed(2));
+    const ganz = (k, a, b) => { const v = zahl(w[k], a, b); if (v != null) q.set(k, String(Math.round(v))); };
+    ganz('rp', 0, 600); ganz('apde', 0, 300);
+    if (ziel === 'ernte/futterwert') { ganz('apdn', 0, 300); ganz('rf', 0, 600); }
+    // TS: bei Silage die Auswringprobe, sonst der Vorschlag je Futterart
+    const tsProbe = (p.typ === 'gras' || p.typ === 'gps') && p.antworten && p.antworten.ts ? (K3.K3B_TS.find((x) => x.id === p.antworten.ts) || {}).tsWert : null;
+    const ts = zahl(tsProbe != null ? tsProbe : JOURNAL_TS[p.typ], 5, 100); if (ts != null) q.set('ts', String(ts));
+    if (bez) q.set('probe', bez.slice(0, 40));
+    q.set('quelle', 'futterwert');
+    return u.toString();
+  }
+  function journalKnoepfe(p, res) {
+    const a = journalUrl(p, res, 'futtermittel/neu'); const e = journalUrl(p, res, 'ernte/futterwert');
+    if (!a || !e) return '';
+    return '<div class="section-title">Ins Wiesenjournal</div><div class="row">' +
+      '<a class="btn" href="' + esc(a) + '" target="_blank" rel="noopener" data-journal="futtermittel">Als Futtermittel für die Ration ↗</a>' +
+      '<a class="btn" href="' + esc(e) + '" target="_blank" rel="noopener" data-journal="ernte">Als Futterwerte eines Schnitts ↗</a></div>' +
+      '<p class="hint">Öffnet das AGFF-Wiesenjournal mit diesen Futterwerten (NEL, RP, APDE, APDN, RF, TS-Vorschlag). Übergeben werden nur die Werte, im Browser; das Journal speichert erst nach Ihrer Bestätigung. Den Schnitt wählen Sie dort.</p>';
+  }
+
   function stepErgebnis(p) {
     const res = auswertung(p);
     const L = label(p, res);
@@ -1016,6 +1050,7 @@
     h += window.Statistik.vergleichHtml(p);
     h += window.Kurs.ergebnisExtra(p);
     h += '<div class="row" style="margin-top:18px"><button class="btn primary" data-act="pdf-probe" data-id="' + p.id + '">' + I.pdf + ' PDF mit QR-Code</button><button class="btn" data-act="qr-probe" data-id="' + p.id + '">' + I.share + ' QR / Link</button><button class="btn ghost" data-act="dup-probe" data-id="' + p.id + '">Kopie als neue Probe</button></div>';
+    if (res.vollstaendig && !res.sperre.length) h += journalKnoepfe(p, res);
     return h;
   }
 
