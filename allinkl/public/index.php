@@ -161,6 +161,10 @@ try {
     if (function_exists('dev_tor')) {
         dev_tor($rest); // nur auf dev: tor.php ist der Einstieg (allinkl/dev/)
     }
+    if ($ist_api && is_file(dirname($lib) . '/wartung')) {
+        // Datei «wartung» neben lib/ (setzt skripte/server.php umziehen für die Dauer eines Datenbank-Umzugs)
+        json_ende((object) ['error' => 'WARTUNG'], 503, ['Retry-After' => '60']);
+    }
     $gefunden = false;
     foreach ($ROUTEN as [$m, $muster, $fn]) {
         if (!preg_match('#^' . $muster . '$#D', $rest, $treffer)) {

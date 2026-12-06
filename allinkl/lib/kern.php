@@ -26,6 +26,17 @@ function konfig(?string $schluessel = null, $standard = null)
         if (!is_array($k)) {
             $k = [];
         }
+        // Eigene Datenbank nach dem Umzug (skripte/server.php umziehen): konfig-db.php neben konfig.php ersetzt DB_DSN,
+        // DB_USER und DB_PASS. konfig.php selbst bleibt unverändert; ohne konfig-db.php gilt wieder die alte Datenbank.
+        $db_pfad = dirname($pfad) . '/konfig-db.php';
+        $db = is_file($db_pfad) ? require $db_pfad : null;
+        if (is_array($db)) {
+            foreach (['DB_DSN', 'DB_USER', 'DB_PASS'] as $n) {
+                if (isset($db[$n]) && is_string($db[$n])) {
+                    $k[$n] = $db[$n];
+                }
+            }
+        }
     }
     if ($schluessel === null) {
         return $k;

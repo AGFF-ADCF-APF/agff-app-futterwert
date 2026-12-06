@@ -154,9 +154,9 @@ fi
 # --- konfig.php auf dem Server vollständig? (nur Namen fehlender Einträge, nie Werte) ---
 ssh "$ZIEL" "cd $APP && test -f skripte/server.php" && { ssh "$ZIEL" "cd $APP && $PHP skripte/server.php pruefen" || { echo "Abbruch: konfig.php in $APP ergänzen."; exit 1; }; }
 
-# --- Sicherung des Server-Stands (Code, konfig.php, Datenbank; daten/ mit den Fotos ändert der Deploy nicht) ---
+# --- Sicherung des Server-Stands (Code, konfig.php, konfig-db.php falls vorhanden, Datenbank; daten/ mit den Fotos ändert der Deploy nicht) ---
 ssh "$ZIEL" "set -euo pipefail; mkdir -p -m 700 $SICHERUNGEN/$STEMPEL; cd $APP
-  tar czf $SICHERUNGEN/$STEMPEL/code.tar.gz \$(ls -d lib public seiten skripte schema.sql konfig.php .deploy-commit 2>/dev/null) 2>/dev/null || true
+  tar czf $SICHERUNGEN/$STEMPEL/code.tar.gz \$(ls -d lib public seiten skripte schema.sql konfig.php konfig-db.php .deploy-commit 2>/dev/null) 2>/dev/null || true
   if [ -f skripte/server.php ]; then $PHP skripte/server.php sichern $SICHERUNGEN/$STEMPEL/datenbank.sql.gz; fi
   chmod -R go-rwx $SICHERUNGEN/$STEMPEL
   ls -1d $SICHERUNGEN/*/ | head -n -10 | xargs -r rm -rf
