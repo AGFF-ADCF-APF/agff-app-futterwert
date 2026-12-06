@@ -1,7 +1,7 @@
 # Lokale Testumgebung für den Port (nicht für den Betrieb). Start: allinkl/test/start.sh
 services:
   db:
-    image: mariadb:10.11.14          # wie all-inkl (MariaDB 10.11)
+    image: mariadb:10.11.20          # wie all-inkl (MariaDB 10.11)
     environment:
       MARIADB_DATABASE: futter
       MARIADB_USER: futter
