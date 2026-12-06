@@ -1,9 +1,11 @@
 #!/bin/bash
-# Futter v2 auf all-inkl in eine eigene Datenbank umziehen (Befund 06.12.2026: live lag Futter in der Datenbank des Lernherbars,
-# dev in der gemeinsamen Datenbank mit Journal und Pratum; heimserver-werkzeuge/datenbanken/DB-UPGRADES-2026-12.md, Punkt 2).
+# Futter v2 auf all-inkl in eine andere Datenbank umziehen (Befund 06.12.2026: live lag Futter in der Datenbank des Lernherbars;
+# heimserver-werkzeuge/datenbanken/DB-UPGRADES-2026-12.md, Punkt 2). Ziel nach Martins Entscheid 06.12.2026: die Datenbank des
+# Journals, weil Einträge aus Futter künftig direkt in den Ernterapport des Journals fliessen sollen (live d048fefe; dev liegt
+# schon mit Journal dev in d048feff, dort ist nichts zu tun). Die Zieldatenbank darf andere Tabellen haben, nur keine futter_*.
 #
-# Martin startet das Skript selbst im Terminal, weil es den Zugang der neuen Datenbank abfragt (Claude gibt nie Passwörter ein).
-# Vorher: im KAS eine neue, leere Datenbank anlegen; auf dem Server muss der Code mit «server.php umziehen» laufen (Deploy).
+# Martin startet das Skript selbst im Terminal, weil es den Zugang der Zieldatenbank abfragt (Claude gibt nie Passwörter ein).
+# Vorher muss auf dem Server der Code mit «server.php umziehen» laufen (Deploy).
 #
 #   allinkl/skripte/db-umzug.sh --dev            dev (ohne Einzelfrage erlaubt)
 #   allinkl/skripte/db-umzug.sh --live --ja      live, nur nach Martins ausdrücklichem Ja
@@ -41,7 +43,7 @@ if ssh "$ZIEL" "test -e $APP/konfig-db.php"; then
 fi
 ssh "$ZIEL" "cd $APP && $PHP skripte/server.php pruefen" >/dev/null || { echo "konfig.php oder Datenbank auf $UMGEBUNG nicht in Ordnung."; exit 1; }
 
-echo "Futter $UMGEBUNG ($HOST): Zugang der NEUEN, leeren Datenbank aus dem KAS."
+echo "Futter $UMGEBUNG ($HOST): Zugang der Zieldatenbank (Journal; live d048fefe). Sie darf keine Tabellen futter_* haben."
 read -r -p "Name der Datenbank: " DBNAME
 read -r -p "Benutzer [$DBNAME]: " DBUSER
 DBUSER=${DBUSER:-$DBNAME}

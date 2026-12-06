@@ -5,7 +5,7 @@
  *   php84 skripte/server.php pruefen          konfig.php vollständig? (gibt nur Namen fehlender Einträge aus, nie Werte)
  *   php84 skripte/server.php schema           schema.sql einspielen (CREATE TABLE IF NOT EXISTS, wiederholbar)
  *   php84 skripte/server.php sichern <datei>  eigene Tabellen (aus schema.sql) mit mysqldump nach <datei> (gzip) sichern
- *   php84 skripte/server.php umziehen         alle Tabellen futter_* in eine eigene, leere Datenbank kopieren und deren Zugang
+ *   php84 skripte/server.php umziehen         alle Tabellen futter_* in eine andere Datenbank (ohne futter_*) kopieren und deren Zugang
  *                                             als konfig-db.php ablegen (konfig.php bleibt unverändert). Zugang als JSON auf STDIN
  *                                             {"db","user","pass"} (nur von skripte/db-umzug.sh). Während des Umzugs: API 503.
  *   php84 skripte/server.php alt-entfernen [--ja]
@@ -67,7 +67,8 @@ function stand(PDO $pdo, array $tabellen): array
 }
 
 /**
- * Tabellen futter_* aus der Datenbank in konfig.php in eine eigene, leere Datenbank kopieren, prüfen (Zeilen und
+ * Tabellen futter_* aus der Datenbank in konfig.php in eine andere Datenbank kopieren (andere Tabellen dort bleiben unberührt,
+ * futter_* darf es dort noch nicht geben), prüfen (Zeilen und
  * CHECKSUM TABLE je Tabelle) und den Zugang als konfig-db.php neben konfig.php ablegen (konfig.php bleibt unverändert).
  * Die alte Datenbank bleibt unverändert; Rückweg: konfig-db.php löschen.
  */
