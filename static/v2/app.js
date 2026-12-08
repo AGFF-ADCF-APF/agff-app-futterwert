@@ -1011,13 +1011,13 @@
   function ausJournal(q) {
     const o = ausJournalLesen(q); if (!o) return null;
     if (o.ref) {
-      const alt = db.proben.find((p) => p.kopf && p.kopf.journalRef === o.ref && (p.kopf.schnitt || null) === (o.datum || null));
+      const alt = db.proben.find((p) => p.kopf && p.kopf.journal === o.ref && (p.kopf.schnitt || null) === (o.datum || null));
       if (alt) return alt;
     }
     const antworten = { futterart: o.fa };
     ['aufwuchs', 'stadium', 'bestand'].forEach((k) => { if (o[k]) antworten[k] = o[k]; });
     const p = neueProbe(JOURNAL_FA[o.fa], null, antworten);
-    p.kopf.bez = o.bez; if (o.datum) p.kopf.schnitt = o.datum; if (o.ref) p.kopf.journalRef = o.ref;
+    p.kopf.bez = o.bez; if (o.datum) p.kopf.schnitt = o.datum; if (o.ref) p.kopf.journal = o.ref;
     touchProbe(p);
     return p;
   }
@@ -1037,7 +1037,7 @@
       ganz('apdn', 0, 300); ganz('rf', 0, 600);
       // Schnittstelle «Qualität»: ref unverändert zurück (das Journal wählt damit den Schnitt), dazu Angaben der Probe, alle freiwillig
       const a = p.antworten || {}; const k = p.kopf || {};
-      if (typeof k.journalRef === 'string' && Model.JOURNAL_REF_RE.test(k.journalRef)) q.set('ref', k.journalRef);
+      if (typeof k.journal === 'string' && Model.JOURNAL_REF_RE.test(k.journal)) q.set('ref', k.journal);
       if (/^[1-7]$/.test(String(a.stadium || ''))) q.set('stadium', String(a.stadium));
       if (K3.BESTAENDE.some((b) => b.id === a.bestand)) q.set('bestand', a.bestand);
       const fa = Object.prototype.hasOwnProperty.call(JOURNAL_FA, a.futterart) ? a.futterart : ({ gruen: 'gruen', gras: 'silage' })[p.typ];

@@ -54,7 +54,7 @@ function pruefe(name, bedingung, info) { if (bedingung) { ok++; console.log('  o
     const h1 = await oeffne(H);
     const p1 = await page.evaluate(() => { const id = location.hash.split('/')[2]; return JSON.parse(JSON.stringify(window.__app.probeById(id) || null)); });
     pruefe('Hash durch die Route der Probe ersetzt', /^#\/p\/[A-Za-z0-9_-]+$/.test(h1), h1);
-    pruefe('neue Probe: Heu, Bezeichnung, Datum, ref', p1 && p1.typ === 'heu' && p1.kopf.bez === 'Hostet & Matte' && p1.kopf.schnitt === '2026-06-12' && p1.kopf.journalRef === 's-schnitt_42', p1 && p1.kopf);
+    pruefe('neue Probe: Heu, Bezeichnung, Datum, ref', p1 && p1.typ === 'heu' && p1.kopf.bez === 'Hostet & Matte' && p1.kopf.schnitt === '2026-06-12' && p1.kopf.journal === 's-schnitt_42', p1 && p1.kopf);
     pruefe('vorbelegt: Aufwuchs, Stadium, Bestand, Futterart', p1 && p1.antworten.aufwuchs === '1' && p1.antworten.stadium === '4' && p1.antworten.bestand === 'AR' && p1.antworten.futterart === 'bodenheu', p1 && p1.antworten);
     pruefe('genau eine Probe mehr', (await zahl()) === vorher + 1);
     await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.__app, { timeout: 20000 });
@@ -90,7 +90,7 @@ function pruefe(name, bedingung, info) { if (bedingung) { ok++; console.log('  o
     const fmz = zur[0] ? new URL(zur[0]).searchParams : new URLSearchParams();
     pruefe('Futtermittel ohne ref', zur.length === 2 && !fmz.has('ref'), fmz.toString());
     const split = await page.evaluate((id) => window.Model.split(window.__app.probeById(id), 'probe'), h1.split('/')[2]);
-    pruefe('ref gehört zum privaten Teil (nicht in die Analyse)', split.privat.kopf && split.privat.kopf.journalRef === 's-schnitt_42' && !(split.analyse.kopf || {}).journalRef, split.analyse.kopf);
+    pruefe('ref gehört zum privaten Teil (nicht in die Analyse)', split.privat.kopf && split.privat.kopf.journal === 's-schnitt_42' && !(split.analyse.kopf || {}).journal, split.analyse.kopf);
     pruefe('keine Skriptfehler', fehler.length === 0, fehler);
   } finally { await browser.close(); }
   console.log('\n' + ok + ' ok, ' + fail + ' Fehler'); process.exit(fail > 0 ? 1 : 0);

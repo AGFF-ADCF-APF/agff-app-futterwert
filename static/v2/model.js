@@ -32,7 +32,7 @@
 
   /** Felder je Schutzklasse (Pfade relativ zur Probe bzw. zum Anlass). */
   const PRIVAT = {
-    probe: ['kopf.bez', 'kopf.herkunft', 'kopf.beurteiler', 'kopf.notiz', 'kopf.v1ProbeNr', 'kopf.plz', 'kopf.hoehe', 'kopf.journalRef', 'fotos', 'labor', 'teilen', 'beitrag', 'autor'],
+    probe: ['kopf.bez', 'kopf.herkunft', 'kopf.beurteiler', 'kopf.notiz', 'kopf.v1ProbeNr', 'kopf.plz', 'kopf.hoehe', 'kopf.journal', 'fotos', 'labor', 'teilen', 'beitrag', 'autor'],
     anlass: ['titel', 'ort', 'notiz', 'kursToken'],
   };
 
@@ -114,7 +114,7 @@
       kopf: compact({ bez: str(k.bez, 120), herkunft: str(k.herkunft, 200), beurteiler: str(k.beurteiler, 120), schnitt: date(k.schnitt), notiz: str(k.notiz, 4000), v1ProbeNr: str(k.v1ProbeNr, 120),
         plz: typeof k.plz === 'string' && /^\d{4}$/.test(k.plz) ? k.plz : undefined, hoehe: num(k.hoehe, 0, 4000),
         // Bezug zum Wiesenjournal (Schnittstelle «Qualität»): s-<Schnitt> oder p-<Parzelle>, nur zurückgegeben, nie gedeutet
-        journalRef: typeof k.journalRef === 'string' && JOURNAL_REF_RE.test(k.journalRef) ? k.journalRef : undefined }),
+        journal: typeof k.journal === 'string' && JOURNAL_REF_RE.test(k.journal) ? k.journal : undefined }),
       teilen: bool(p.teilen),
       autor: typeof p.autor === 'string' && ID_RE.test(p.autor) ? p.autor : undefined,  // zufällige Geräte-Kennung: «Eigene» vs. «Andere» in Gruppen
       beitrag: isObj(p.beitrag) && ID_RE.test(p.beitrag.id || '') && SECRET_RE.test(p.beitrag.token || '') ? compact({ id: p.beitrag.id, token: p.beitrag.token, stand: str(p.beitrag.stand, 20000) }) : undefined,
