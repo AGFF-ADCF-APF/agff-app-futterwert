@@ -101,7 +101,7 @@ git -C "$REPO" archive HEAD | tar -x -C "$BAU/src"
 COMMIT=$(git -C "$REPO" rev-parse HEAD)
 KOMMENTAR="Commit: $(git -C "$REPO" log -1 --format='%h %s')"
 [ -z "$(git -C "$REPO" status --porcelain -- allinkl static/v2 templates/v2 v2_api.py)" ] || echo "Hinweis: Arbeitsordner hat Änderungen; deployt wird der letzte Commit."
-docker run --rm -u "$(id -u):$(id -g)" -v "$BAU/src:/src:ro" -v "$BAU:/aus" -v "$CSV:/csv/futterwerte.csv:ro" -w /src -e PYTHONDONTWRITEBYTECODE=1 "$IMAGE" \
+docker run --rm -u "$(id -u):$(id -g)" -v "$BAU/src:/src:ro" -v "$BAU:/aus" -v "$CSV:/csv/futterwerte.csv:ro" -w /src -e PYTHONDONTWRITEBYTECODE=1 -e COMMIT="$COMMIT" "$IMAGE" \
   python3 -I allinkl/skripte/bauen.py /src /aus/paket /csv/futterwerte.csv
 P=$BAU/paket
 mkdir -p "$P/skripte"

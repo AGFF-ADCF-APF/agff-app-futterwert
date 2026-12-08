@@ -41,10 +41,15 @@ if falsch:
     sys.exit(f'Build-Nummern uneinheitlich: ASSET_BUILD={build}, gefunden {sorted(falsch)}')
 open(os.path.join(ziel, 'seiten', 'build.txt'), 'w').write(build + '\n')
 
+commit = os.environ.get('COMMIT', '').strip().lower()[:7]
+if commit and not re.fullmatch(r'[0-9a-f]{7}', commit):
+    sys.exit(f'COMMIT ungültig: {commit!r}')
 env = Environment(loader=FileSystemLoader(os.path.join(src, 'templates')), autoescape=select_autoescape(['html']))
 werte = dict(consent_version=v2_api.CONSENT_VERSION, retention_days=v2_api.RETENTION_DAYS, privacy_url=v2_api.PRIVACY_URL,
              # all-inkl: Futter unter /futter/, die Wiese ist in Pratum aufgegangen (/wiese/ leitet dorthin weiter)
-             futter_url='/futter/', wiese_url='/pratum/', v1_url='https://apps.graswachstum.ch/futter/')
+             futter_url='/futter/', wiese_url='/pratum/', v1_url='https://apps.graswachstum.ch/futter/',
+             # Stand der Software «v 2.0.0-beta.1 #abc1234»: der Deploy gibt den ausgelieferten Commit mit (COMMIT), lokal bleibt er leer
+             commit=commit)
 for name, vorlage in (('index', 'v2/index.html'), ('datenschutz', 'v2/datenschutz.html')):
     for modus, endung in (('', ''), ('wiese', '-wiese')):
         html = env.get_template(vorlage).render(modus=modus, **werte)

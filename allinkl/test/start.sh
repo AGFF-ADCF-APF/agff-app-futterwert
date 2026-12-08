@@ -1,10 +1,11 @@
 #!/bin/bash
 # Baut das Paket, startet PHP+MariaDB (Port 5097) und die Flask-Referenz (Port 5098) mit gleichen Testwerten.
+# COMMIT=<sha> zeigt den Stand wie nach einem Deploy («v … #abc1234»); ohne COMMIT nur «v …».
 set -euo pipefail
 cd "$(dirname "$0")"
 REPO=$(cd ../.. && pwd)
 CSV=${FUTTERWERTE_CSV:-/opt/stacks/agff-apps/futter/data/futterwerte.csv}
-docker run --rm -u "$(id -u):$(id -g)" -v "$REPO:/src" -v "$CSV:/csv/futterwerte.csv:ro" -w /src futter-futterrechner \
+docker run --rm -u "$(id -u):$(id -g)" -v "$REPO:/src" -v "$CSV:/csv/futterwerte.csv:ro" -e COMMIT="${COMMIT:-}" -w /src futter-futterrechner \
   python3 -I allinkl/skripte/bauen.py /src allinkl/_bau /csv/futterwerte.csv
 docker compose -p futter-port-test down -v >/dev/null 2>&1 || true
 docker compose -p futter-port-test up -d --build --wait

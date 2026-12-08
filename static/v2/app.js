@@ -1126,7 +1126,7 @@
           '<button class="btn sm ghost" data-act="assist-reset">Alle Hilfen nochmals zeigen</button></div>' : '') +
         '<div class="seg" style="margin-top:12px">' + [['', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([v, t]) => '<button data-act="theme" data-val="' + v + '" aria-pressed="' + ((document.documentElement.dataset.theme || '') === v) + '">' + t + '</button>').join('') + '</div>') +
       q('Alles löschen', 'Entfernt alle Anlässe und Proben mit ihren Fotos aus diesem Browser. Auf dem Server gespeicherte Anlässe bleiben bestehen, bis Sie sie dort löschen. Wiesenaufnahmen, Fotopunkte und Referenzbilder gehören zu Pratum und bleiben.', '<button class="btn danger" data-act="wipe">Alle lokalen Daten löschen</button>') +
-      '<p class="small muted">Version ' + esc(CFG.version) + ' · Grundlage: AGFF-Merkblätter K3a (2022), K3b (2023), K3c (2021); Nährwerte Agroscope.</p></div>';
+      '<p class="small muted">' + esc('v ' + CFG.version + (CFG.commit ? ' #' + CFG.commit : '')) + ' · Grundlage: AGFF-Merkblätter K3a (2022), K3b (2023), K3c (2021); Nährwerte Agroscope.</p></div>';
   }
 
   // ---------- Nach dem Rendern ----------
