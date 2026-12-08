@@ -32,7 +32,7 @@
 
   /** Felder je Schutzklasse (Pfade relativ zur Probe bzw. zum Anlass). */
   const PRIVAT = {
-    probe: ['kopf.bez', 'kopf.herkunft', 'kopf.beurteiler', 'kopf.notiz', 'kopf.v1ProbeNr', 'kopf.plz', 'kopf.hoehe', 'fotos', 'labor', 'teilen', 'beitrag', 'autor'],
+    probe: ['kopf.bez', 'kopf.herkunft', 'kopf.beurteiler', 'kopf.notiz', 'kopf.v1ProbeNr', 'kopf.plz', 'kopf.hoehe', 'kopf.journalRef', 'fotos', 'labor', 'teilen', 'beitrag', 'autor'],
     anlass: ['titel', 'ort', 'notiz', 'kursToken'],
   };
 
@@ -92,6 +92,7 @@
     return Object.keys(o).length ? o : undefined;
   }
   const FOTO_ID_RE = /^[A-Za-z0-9_-]{16}$/;
+  const JOURNAL_REF_RE = /^[sp]-[A-Za-z0-9_-]{1,64}$/;
   function cleanFotos(list) {
     if (!Array.isArray(list)) return undefined;
     const out = list.filter((f) => isObj(f) && FOTO_ID_RE.test(f.id || '') && (f.key == null || SECRET_RE.test(f.key)) && (f.art === 'futter' || f.art === 'labor'))
@@ -111,7 +112,9 @@
       createdAt: iso(p.createdAt) || now, updatedAt: iso(p.updatedAt) || now,
       quelle: oneOf(p.quelle, ['v1']),
       kopf: compact({ bez: str(k.bez, 120), herkunft: str(k.herkunft, 200), beurteiler: str(k.beurteiler, 120), schnitt: date(k.schnitt), notiz: str(k.notiz, 4000), v1ProbeNr: str(k.v1ProbeNr, 120),
-        plz: typeof k.plz === 'string' && /^\d{4}$/.test(k.plz) ? k.plz : undefined, hoehe: num(k.hoehe, 0, 4000) }),
+        plz: typeof k.plz === 'string' && /^\d{4}$/.test(k.plz) ? k.plz : undefined, hoehe: num(k.hoehe, 0, 4000),
+        // Bezug zum Wiesenjournal (Schnittstelle «Qualität»): s-<Schnitt> oder p-<Parzelle>, nur zurückgegeben, nie gedeutet
+        journalRef: typeof k.journalRef === 'string' && JOURNAL_REF_RE.test(k.journalRef) ? k.journalRef : undefined }),
       teilen: bool(p.teilen),
       autor: typeof p.autor === 'string' && ID_RE.test(p.autor) ? p.autor : undefined,  // zufällige Geräte-Kennung: «Eigene» vs. «Andere» in Gruppen
       beitrag: isObj(p.beitrag) && ID_RE.test(p.beitrag.id || '') && SECRET_RE.test(p.beitrag.token || '') ? compact({ id: p.beitrag.id, token: p.beitrag.token, stand: str(p.beitrag.stand, 20000) }) : undefined,
@@ -203,5 +206,5 @@
     return o;
   }
 
-  global.Model = { FOTO_ID_RE, ID_RE, SECRET_RE, PRIVAT, cleanProbe, cleanAnlass, cleanDb, cleanPrefs, split, merge };
+  global.Model = { FOTO_ID_RE, ID_RE, SECRET_RE, JOURNAL_REF_RE, PRIVAT, cleanProbe, cleanAnlass, cleanDb, cleanPrefs, split, merge };
 })(typeof window !== 'undefined' ? window : globalThis);

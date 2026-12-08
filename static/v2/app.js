@@ -291,6 +291,7 @@
     if (h.startsWith('k=')) return { name: 'kurs', token: h.slice(2) };
     if (h.startsWith('km=')) return { name: 'kursmail', token: h.slice(3) };
     if (h.startsWith('space=')) return { name: 'join', token: '' }; // Format aus Beta-Test, nicht mehr gültig
+    if (/^\/?aus-journal(\?|$)/.test(h)) return { name: 'ausJournal', q: h.includes('?') ? h.slice(h.indexOf('?') + 1) : '' };
     const seg = h.replace(/^\//, '').split('/').filter(Boolean);
     if (seg[0] === 'a' && seg[1]) return { name: 'anlass', id: seg[1], ov: seg[2] === 'uebersicht', sammel: seg[2] === 'sammel' };
     if (seg[0] === 'e') return { name: 'anlass', id: null, ov: seg[1] === 'uebersicht' };
@@ -318,6 +319,13 @@
     else if (r.name === 'join') { history.replaceState(null, '', location.pathname + '#/'); joinSpace(r.token); ui.route = { name: 'home' }; }
     else if (r.name === 'login') { history.replaceState(null, '', location.pathname + '#/daten'); ui.route = { name: 'daten' }; window.Konto.linkLogin(r.token); }
     else if (r.name === 'kursmail') { history.replaceState(null, '', location.pathname + '#/'); ui.route = { name: 'home' }; render(); window.Kurs.mailLink(r.token); return; }
+    else if (r.name === 'ausJournal') {
+      // Probe anlegen oder wieder öffnen, dann den Hash durch die Route der Probe ersetzen (Neuladen legt kein Doppel an)
+      const p = ausJournal(r.q);
+      history.replaceState(null, '', location.pathname + location.search + (p ? '#/p/' + p.id : '#/'));
+      ui.route = parseHash();
+      if (!p) setTimeout(() => toast('Der Link aus dem Wiesenjournal ist ungültig. Bitte die Probe hier neu anlegen.'), 0);
+    }
     else if (r.name === 'kurs') { history.replaceState(null, '', location.pathname + '#/'); ui.route = { name: 'home' }; render(); window.Kurs.beitreten(r.token); return; }
     else ui.route = r;
     if (!MODUS_WIESE && !LOKAL && NUR_WIESE.includes(ui.route.name)) { location.replace(WIESE_URL + location.hash); return; }  // alte Lesezeichen
@@ -980,6 +988,40 @@
   // (agff-app-journal src/lib/weideEinrichten.ts futterwertLesen). Das Journal gibt es erst auf dev: auf live sind die Knöpfe aus.
   const JOURNAL_URL = /^dev-/.test(location.hostname) || LOKAL ? 'https://dev-app.graswachstum.ch/journal/' : '';
   const JOURNAL_TS = { heu: 88, gras: 35, gruen: 16, mais: 32, gps: 35 };   // TS-Vorschlag (% FS) wie in v1, im Journal änderbar
+  // ---------- Einstieg aus dem Wiesenjournal (Schnittstelle «Qualität», Fassung 1) ----------
+  // #/aus-journal?v=1&bez=…&datum=YYYY-MM-DD&fa=gruen|silage|heu|bodenheu&aufwuchs=1|f&stadium=1–7&bestand=…&ref=s-…|p-…
+  // Alles im Hash, nichts geht an einen Server. Streng geprüft: ein ungültiger Wert verwirft den ganzen Link; unbekannte Parameter
+  // werden übergangen. Gleiche ref und gleiches Datum öffnen die bestehende Probe.
+  const JOURNAL_FA = { gruen: 'gruen', silage: 'gras', heu: 'heu', bodenheu: 'heu' };
+  function ausJournalLesen(q) {
+    const s = new URLSearchParams(q || ''); const g = (k) => (s.has(k) ? s.get(k) : null);
+    if (g('v') !== '1') return null;
+    const bez = (g('bez') || '').replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (!bez || bez.length > 60) return null;
+    const fa = g('fa'); if (!Object.prototype.hasOwnProperty.call(JOURNAL_FA, fa)) return null;
+    const o = { bez, fa };
+    const datum = g('datum');
+    if (datum != null) { const d = new Date(datum + 'T00:00:00Z'); if (!/^\d{4}-\d{2}-\d{2}$/.test(datum) || isNaN(d) || d.toISOString().slice(0, 10) !== datum) return null; o.datum = datum; }
+    const aufwuchs = g('aufwuchs'); if (aufwuchs != null) { if (aufwuchs !== '1' && aufwuchs !== 'f') return null; o.aufwuchs = aufwuchs; }
+    const stadium = g('stadium'); if (stadium != null) { if (!/^[1-7]$/.test(stadium)) return null; o.stadium = stadium; }
+    const bestand = g('bestand'); if (bestand != null) { if (!K3.BESTAENDE.some((b) => b.id === bestand)) return null; o.bestand = bestand; }
+    const ref = g('ref'); if (ref != null) { if (!Model.JOURNAL_REF_RE.test(ref)) return null; o.ref = ref; }
+    return o;
+  }
+  function ausJournal(q) {
+    const o = ausJournalLesen(q); if (!o) return null;
+    if (o.ref) {
+      const alt = db.proben.find((p) => p.kopf && p.kopf.journalRef === o.ref && (p.kopf.schnitt || null) === (o.datum || null));
+      if (alt) return alt;
+    }
+    const antworten = { futterart: o.fa };
+    ['aufwuchs', 'stadium', 'bestand'].forEach((k) => { if (o[k]) antworten[k] = o[k]; });
+    const p = neueProbe(JOURNAL_FA[o.fa], null, antworten);
+    p.kopf.bez = o.bez; if (o.datum) p.kopf.schnitt = o.datum; if (o.ref) p.kopf.journalRef = o.ref;
+    touchProbe(p);
+    return p;
+  }
+
   function journalUrl(p, res, ziel) {
     const w = res.werte || {};
     const zahl = (v, a, b) => (typeof v === 'number' && isFinite(v) && v >= a && v <= b ? v : null);
@@ -991,7 +1033,18 @@
     q.set('nel', nel.toFixed(2));
     const ganz = (k, a, b) => { const v = zahl(w[k], a, b); if (v != null) q.set(k, String(Math.round(v))); };
     ganz('rp', 0, 600); ganz('apde', 0, 300);
-    if (ziel === 'ernte/futterwert') { ganz('apdn', 0, 300); ganz('rf', 0, 600); }
+    if (ziel === 'ernte/futterwert') {
+      ganz('apdn', 0, 300); ganz('rf', 0, 600);
+      // Schnittstelle «Qualität»: ref unverändert zurück (das Journal wählt damit den Schnitt), dazu Angaben der Probe, alle freiwillig
+      const a = p.antworten || {}; const k = p.kopf || {};
+      if (typeof k.journalRef === 'string' && Model.JOURNAL_REF_RE.test(k.journalRef)) q.set('ref', k.journalRef);
+      if (/^[1-7]$/.test(String(a.stadium || ''))) q.set('stadium', String(a.stadium));
+      if (K3.BESTAENDE.some((b) => b.id === a.bestand)) q.set('bestand', a.bestand);
+      const fa = Object.prototype.hasOwnProperty.call(JOURNAL_FA, a.futterart) ? a.futterart : ({ gruen: 'gruen', gras: 'silage' })[p.typ];
+      if (fa) q.set('fa', fa);
+      if (p.typ === 'heu' && (fa === 'heu' || fa === 'bodenheu')) q.set('bodentrocknung', fa === 'bodenheu' ? '1' : '0');
+      if (typeof k.schnitt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k.schnitt)) q.set('datum', k.schnitt);
+    }
     // TS: bei Silage die Auswringprobe, sonst der Vorschlag je Futterart
     const tsProbe = (p.typ === 'gras' || p.typ === 'gps') && p.antworten && p.antworten.ts ? (K3.K3B_TS.find((x) => x.id === p.antworten.ts) || {}).tsWert : null;
     const ts = zahl(tsProbe != null ? tsProbe : JOURNAL_TS[p.typ], 5, 100); if (ts != null) q.set('ts', String(ts));
