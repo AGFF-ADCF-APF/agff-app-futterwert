@@ -62,6 +62,8 @@
       ueber600: bool(a.ueber600), herbst: bool(a.herbst),
       sauberkeit: oneOf(a.sauberkeit, SAUBER_IDS),
       ts: oneOf(a.ts, TS_IDS),
+      // geplante Futterart aus Pratum (seit Pratum 1.25.0): Futter wertet sie nicht aus, lässt sie im gemeinsamen Speicher aber stehen
+      futterart: oneOf(a.futterart, ['gruen', 'silage', 'heu', 'bodenheu']),
       phWert: a.phWert === null ? undefined : num(a.phWert, 2.5, 9),
       laenge: oneOf(a.laenge, k3cIds('laenge')), schnitt: oneOf(a.schnitt, k3cIds('schnitt')), koerner: oneOf(a.koerner, k3cIds('koerner')),
       kolben: oneOf(a.kolben, ['gt55', '45', 'lt45']),

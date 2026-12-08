@@ -140,17 +140,24 @@
   const wahl = (v, liste) => (typeof v === 'string' && liste.some((x) => (Array.isArray(x) ? x[0] : x) === v) ? v : undefined);
   const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
   /** Prüft eine Aufnahme (auch aus Sicherungen): nur bekannte Felder, begrenzte Längen. */
+  // Felder, die nur Pratum bearbeitet (gemeinsamer Speicher «agffV2Aufnahmen»): Futter zeigt sie nicht, lässt sie aber unverändert
+  // stehen, damit Bearbeiten in Futter nichts verliert – bis 8 Kreise mit Lücken je Kreis (lu), lueckenHand, gemerkte Artnamen (nv, p1-24).
+  const KMAX = 8;
+  const nvOk = (v) => { const t = str(v, 80); return t && /^(de|fr|it):\S/.test(t) ? t : undefined; };
   function clean(a) {
     if (!a || typeof a !== 'object' || !ID_RE.test(a.id || '')) return null;
     const k = obj(a.kopf); const b = obj(a.beurteilung); const s = obj(a.standort); const bi = obj(a.bisher); const z = obj(a.ziel); const m = obj(a.massnahmen);
-    const kreis = (x) => { x = obj(x); return { g: pz(x.g), k: pz(x.k), kr: pz(x.kr) }; };
+    const kreis = (x) => { x = obj(x); return { g: pz(x.g), k: pz(x.k), kr: pz(x.kr), lu: pz(x.lu) }; };
+    const foe = (Array.isArray(z.foerdern) ? z.foerdern : []).filter((n) => T4[n]).slice(0, 20); const zur = (Array.isArray(z.zurueck) ? z.zurueck : []).filter((n) => typeof n === 'string' && n.length <= 80).slice(0, 40);
+    const zielNv = (v, liste) => { const o = {}; Object.keys(obj(v)).slice(0, 60).forEach((n) => { const t = nvOk(obj(v)[n]); if (t && n !== '__proto__' && liste.includes(n)) o[n] = t; }); return Object.keys(o).length ? o : undefined; };
+    const kreiseRoh = (Array.isArray(a.kreise) ? a.kreise : []).filter((x) => x && typeof x === 'object' && !Array.isArray(x)).slice(0, KMAX).map(kreis);
     return {
       id: a.id, createdAt: str(a.createdAt, 40) || new Date().toISOString(), updatedAt: str(a.updatedAt, 40) || new Date().toISOString(),
       kopf: { ort: str(k.ort, 120) || '', parzelle: str(k.parzelle, 120) || '', hoehe: zahl(k.hoehe, 0, 4000), datum: str(k.datum, 10) || '', stadium: str(k.stadium, 80) || '', aufwuchs: zahl(k.aufwuchs, 1, 8),
         lat: zahl(k.lat, -90, 90), lon: zahl(k.lon, -180, 180), fotopunkt: typeof k.fotopunkt === 'string' && ID_RE.test(k.fotopunkt) ? k.fotopunkt : undefined, fpAus: k.fpAus === true ? true : undefined },
-      kreise: [kreis((a.kreise || [])[0]), kreis((a.kreise || [])[1])], luecken: pz(a.luecken),
+      kreise: kreiseRoh.length ? kreiseRoh : [kreis(), kreis()], luecken: pz(a.luecken), lueckenHand: a.lueckenHand === true ? true : undefined,
       rasterKf: zahl(a.rasterKf, 0, 1), rasterKg: zahl(a.rasterKg, 0, 1),
-      arten: (Array.isArray(a.arten) ? a.arten : []).slice(0, 80).map((x) => ({ n: str(obj(x).n, 80), kat: wahl(obj(x).kat, KAT.map((c) => c.id)), p: pz(obj(x).p) || 0 })).filter((x) => x.n && x.kat),
+      arten: (Array.isArray(a.arten) ? a.arten : []).slice(0, 80).map((x) => { const r = { n: str(obj(x).n, 80), kat: wahl(obj(x).kat, KAT.map((c) => c.id)), p: pz(obj(x).p) || 0 }; const nv = nvOk(obj(x).nv); if (nv) r.nv = nv; return r; }).filter((x) => x.n && x.kat),
       beurteilung: { typ: wahl(b.typ, W.typ), verunkrautung: wahl(b.verunkrautung, W.stufe4), verfilzung: wahl(b.verfilzung, W.stufe4), silage: wahl(b.silage, W.note4), duerr: wahl(b.duerr, W.note4), weide: wahl(b.weide, W.note4),
         ertrag: zahl(b.ertrag, 0, 400), bemerkung: str(b.bemerkung, 2000) || '', zeigerNotiz: str(b.zeigerNotiz, 2000) || '' },
       standort: { wasser: wahl(s.wasser, W.wasser), boden: wahl(s.boden, W.boden), gruendig: wahl(s.gruendig, W.gruendig), naehrstoff: wahl(s.naehrstoff, W.naehrstoff), neigung: wahl(s.neigung, W.neigung),
@@ -158,7 +165,7 @@
       bisher: { intensitaet: wahl(bi.intensitaet, W.intensitaet), duengung: wahl(bi.duengung, W.duengung), nutzung: wahl(bi.nutzung, W.nutzung), verwertung: wahl(bi.verwertung, W.verwertung), pflege: str(bi.pflege, 1000) || '' },
       ziel: { intensitaet: wahl(z.intensitaet, W.intensitaet), nutzung: wahl(z.nutzung, W.nutzung), verwertung: wahl(z.verwertung, W.verwertung), wiesentyp: str(z.wiesentyp, 200) || '',
         leitgraeser: (Array.isArray(z.leitgraeser) ? z.leitgraeser : []).filter((n) => T1.fg.some((x) => x[0] === n)).slice(0, 11),
-        foerdern: (Array.isArray(z.foerdern) ? z.foerdern : []).filter((n) => T4[n]).slice(0, 20), zurueck: (Array.isArray(z.zurueck) ? z.zurueck : []).filter((n) => typeof n === 'string' && n.length <= 80).slice(0, 40),
+        foerdern: foe, zurueck: zur, nv: zielNv(z.nv, foe.concat(zur)),
         foerderText: str(z.foerderText, 2000) || '', zurueckText: str(z.zurueckText, 2000) || '' },
       massnahmen: { kurz: str(m.kurz, 4000) || '', lang: str(m.lang, 4000) || '' },
     };
@@ -298,7 +305,7 @@
   }
 
   function teil1(a, e) {
-    const kr = (i) => { const x = a.kreise[i]; return '<div class="au-kreis"><b>Kreis ' + (i + 1) + '</b>' + zeile('Gräser', stepper('kreise.' + i + '.g', x.g, 'Gräser Kreis ' + (i + 1))) + zeile('Klee', stepper('kreise.' + i + '.k', x.k, 'Klee Kreis ' + (i + 1))) + zeile('Kräuter', stepper('kreise.' + i + '.kr', x.kr, 'Kräuter Kreis ' + (i + 1))) +
+    const kr = (i) => { const x = a.kreise[i]; if (!x) return ''; return '<div class="au-kreis"><b>Kreis ' + (i + 1) + '</b>' + zeile('Gräser', stepper('kreise.' + i + '.g', x.g, 'Gräser Kreis ' + (i + 1))) + zeile('Klee', stepper('kreise.' + i + '.k', x.k, 'Klee Kreis ' + (i + 1))) + zeile('Kräuter', stepper('kreise.' + i + '.kr', x.kr, 'Kräuter Kreis ' + (i + 1))) +
       '<div class="small ' + (x.g != null && x.k != null && x.kr != null && x.g + x.k + x.kr !== 100 ? 'au-warn' : 'muted') + '">Summe ' + ((x.g || 0) + (x.k || 0) + (x.kr || 0)) + ' %</div><button type="button" class="btn sm ghost" data-au="raster" data-kreis="' + i + '">' + app().I.camera + ' Punktraster</button></div>'; };
     const artenKat = (c) => {
       const liste = a.arten.map((x, i) => Object.assign({ i }, x)).filter((x) => x.kat === c.id);
@@ -486,7 +493,7 @@
     kv('Ort / Parzelle', [k.ort, k.parzelle].filter(Boolean).join(' / ')); kv('Höhe ü. M.', k.hoehe != null ? k.hoehe + ' m' : ''); kv('Datum', datum(k.datum)); kv('Entwicklungsstadium / Aufwuchs-Nr.', [k.stadium, k.aufwuchs ? k.aufwuchs + '. Aufwuchs' : ''].filter(Boolean).join(' / '));
     if (k.lat != null) kv('Standort (GPS)', k.lat.toFixed(5) + ', ' + k.lon.toFixed(5));
     y += 2; h2('1.1 Aufnahme des vorhandenen Pflanzenbestandes (Ertragsanteil in % TS)');
-    kv('Kreis 1 / Kreis 2 / Mittel', ['Gräser', 'Klee', 'Kräuter'].map((t, i) => { const f = ['g', 'k', 'kr'][i]; return t + ' ' + [a.kreise[0][f], a.kreise[1][f]].map((x) => (x == null ? '–' : x)).join(' / ') + ' / ' + (mittel(a, f) == null ? '–' : mittel(a, f)) + ' %'; }).join('  ·  '));
+    kv('Kreis 1 / Kreis 2 / Mittel', ['Gräser', 'Klee', 'Kräuter'].map((t, i) => { const f = ['g', 'k', 'kr'][i]; return t + ' ' + [a.kreise[0], a.kreise[1]].map((x) => (x && x[f])).map((x) => (x == null ? '–' : x)).join(' / ') + ' / ' + (mittel(a, f) == null ? '–' : mittel(a, f)) + ' %'; }).join('  ·  '));
     kv('Lücken', a.luecken != null ? a.luecken + ' %' : '');
     KAT.forEach((c) => { const l = a.arten.filter((x) => x.kat === c.id); if (l.length) kv(c.t + ' (Total ' + e.kat[c.id] + ' %)', l.map((x) => x.n + ' ' + x.p + ' %').join(', ')); });
     if (e.artenSumme) kv('Total Futterpflanzen / geringwertige Arten, Unkräuter', e.wertvoll + ' % / ' + (e.kat.gg + e.kat.gk + e.kat.uk) + ' %  (Summe ' + e.artenSumme + ' %)');
@@ -555,8 +562,10 @@
   function rasterUebernehmen(ziel, v) {
     const a = byId(ziel.id); if (!a || !v) return;
     const r5 = (x) => Math.round(x * 20) * 5;
-    const g = r5(v.gras); const k = r5(v.kl); a.kreise[ziel.kreis] = { g, k, kr: Math.max(0, 100 - g - k) };
-    a.luecken = r5(v.luecken); a.rasterKf = v.kf; a.rasterKg = v.kg;
+    const g = r5(v.gras); const k = r5(v.kl);
+    while (a.kreise.length <= ziel.kreis && a.kreise.length < KMAX) a.kreise.push({});   // wie Pratum: fehlenden Kreis anlegen
+    a.kreise[ziel.kreis] = { g, k, kr: Math.max(0, 100 - g - k), lu: r5(v.luecken) };
+    a.luecken = r5(v.luecken); a.lueckenHand = undefined; a.rasterKf = v.kf; a.rasterKg = v.kg;
     sichern(a); app().go('#/aufnahmen/' + a.id); app().render();
     app().toast('Kreis ' + (ziel.kreis + 1) + ' aus dem Punktraster übernommen (Deckung, nicht Gewicht – bitte prüfen).');
   }
